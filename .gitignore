@@ -1,0 +1,28 @@
+# Virtual Environment
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Model files (optional, if they are very large)
+*.pkl
+
+# Jupyter
+.ipynb_checkpoints/
+
+# VS Code
+.vscode/
+
+# Environment variables
+.env
+
+*.csv
+*.png
+
+*.zip
+
+# Ignore IDE settings & OS junk
+.vscode/
+.DS_Store
+__pycache__/
