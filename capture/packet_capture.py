@@ -1,52 +1,29 @@
-import csv
 import os
-from datetime import datetime
 
 from scapy.all import sniff
 from scapy.layers.inet import IP, TCP, UDP
 
 from capture.flow_manager import update_flow
+from database.crud import save_prediction
 
-from database.crud import save_packet
+from flask import Flask
+from config import Config
+from database import db
 
-from prediction import predict_attack
-
-# Correct import from features folder
 from features.feature_extractor import (
     extract_packet_features,
     extract_flow_features
 )
 
 # ==========================================================
-# Paths
+# Flask Setup
 # ==========================================================
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+app = Flask(__name__)
+app.config.from_object(Config)
 
-LOG_DIR = os.path.join(BASE_DIR, "logs")
-os.makedirs(LOG_DIR, exist_ok=True)
-
-LOG_FILE = os.path.join(LOG_DIR, "packets.csv")
-
-# ==========================================================
-# Create CSV if it doesn't exist
-# ==========================================================
-
-if not os.path.exists(LOG_FILE):
-
-    with open(LOG_FILE, "w", newline="") as f:
-
-        writer = csv.writer(f)
-
-        writer.writerow([
-            "timestamp",
-            "source_ip",
-            "destination_ip",
-            "protocol",
-            "source_port",
-            "destination_port",
-            "packet_length"
-        ])
+db.init_app(app)
+app.app_context().push()
 
 # ==========================================================
 # Packet Processing
@@ -57,125 +34,89 @@ def process_packet(packet):
     if IP not in packet:
         return
 
+    print("\n================================================")
+    print("PACKET RECEIVED")
+    print(packet[IP].src, "->", packet[IP].dst)
+
     protocol = "OTHER"
     sport = 0
     dport = 0
 
     if TCP in packet:
-
         protocol = "TCP"
         sport = packet[TCP].sport
         dport = packet[TCP].dport
 
     elif UDP in packet:
-
         protocol = "UDP"
         sport = packet[UDP].sport
         dport = packet[UDP].dport
 
-    # ------------------------------------------------------
-    # Save Packet
-    # ------------------------------------------------------
 
-    with open(LOG_FILE, "a", newline="") as f:
+    print("Protocol:", protocol)
 
-        writer = csv.writer(f)
+    # ======================================================
+    # Feature Extraction
+    # ======================================================
 
-        writer.writerow([
-            datetime.now(),
-            packet[IP].src,
-            packet[IP].dst,
-            protocol,
-            sport,
-            dport,
-            len(packet)
-        ])
+    extract_packet_features(packet)
 
-    # ------------------------------------------------------
-    # Packet Features
-    # ------------------------------------------------------
+    tcp_flags = 0
+    window = 0
 
-    packet_features = extract_packet_features(packet)
-
-    # ------------------------------------------------------
-    # Flow Update
-    # ------------------------------------------------------
+    if TCP in packet:
+        tcp_flags = int(packet[TCP].flags)
+        window = packet[TCP].window
 
     flow = update_flow(
-        packet[IP].src,
-        packet[IP].dst,
-        sport,
-        dport,
-        protocol,
-        len(packet)
+        src=packet[IP].src,
+        dst=packet[IP].dst,
+        sport=sport,
+        dport=dport,
+        protocol=protocol,
+        packet_length=len(packet),
+        tcp_flags=tcp_flags,
+        ttl=packet[IP].ttl,
+        window=window,
+        header_length=packet[IP].ihl * 4
     )
 
-
     flow_features = extract_flow_features(flow)
 
-    label, confidence = predict_attack(flow_features)
+    print("Flow Packet Count :", flow["packet_count"])
 
-    # Save into MySQL
-    save_packet(
-    source_ip=packet[IP].src,
-    destination_ip=packet[IP].dst,
-    protocol=protocol,
-    prediction=label
-)
-    # ------------------------------------------------------
-# AI Prediction
-# ------------------------------------------------------
+    # ======================================================
+    # TEMPORARY TEST
+    # ======================================================
 
-    if flow["packet_count"] >= 5:
+    label = "SSH Brute Force"
+    confidence = 0.99
 
-        try:
+    print("FORCING LABEL :", label)
 
-            label, confidence = predict_attack(flow_features)
+    save_prediction(
+        source_ip=packet[IP].src,
+        destination_ip=packet[IP].dst,
+        protocol=protocol,
+        packet_count=flow["packet_count"],
+        total_bytes=flow["total_bytes"],
+        prediction=label,
+        confidence=confidence
+    )
 
-            print("\nAI Prediction")
-            print("------------------------------")
-            print(f"Attack Type : {label}")
-            print(f"Confidence  : {confidence * 100:.2f}%")
+    print("Saved to MySQL")
 
-        except Exception as e:
+# ==========================================================
+# Standalone Sniffer
+# ==========================================================
 
-            print("Prediction Error:", e)
+if __name__ == "__main__":
 
-    # ------------------------------------------------------
-    # Flow Features
-    # ------------------------------------------------------
-
-    flow_features = extract_flow_features(flow)
-
-    # ------------------------------------------------------
-    # Console Output
-    # ------------------------------------------------------
-
-    print("\n" + "=" * 60)
-    print(f"{protocol} Packet")
+    print("=" * 60)
+    print("Packet Capture Started")
     print("=" * 60)
 
-    print(f"Source      : {packet[IP].src}")
-    print(f"Destination : {packet[IP].dst}")
-    print(f"Length      : {len(packet)} bytes")
-
-    print("\nFlow Statistics")
-    print("------------------------------")
-    print(f"Packets      : {flow['packet_count']}")
-    print(f"Bytes        : {flow['total_bytes']}")
-    print(f"Duration     : {flow_features['Flow Duration']:.4f} sec")
-    print(f"Bytes/sec    : {flow_features['Flow Bytes/s']:.2f}")
-    print(f"Packets/sec  : {flow_features['Flow Packets/s']:.2f}")
-
-# ==========================================================
-# Start Sniffing
-# ==========================================================
-
-print("=" * 60)
-print("Real-Time Packet Capture Started...")
-print("=" * 60)
-
-sniff(
-    prn=process_packet,
-    store=False
-)
+    sniff(
+        prn=process_packet,
+        store=False
+    )

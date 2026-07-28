@@ -2,7 +2,6 @@ from . import db
 
 
 class PacketLog(db.Model):
-
     __tablename__ = "packet_logs"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -46,3 +45,23 @@ class PacketLog(db.Model):
         db.Float,
         nullable=False
     )
+
+    def to_dict(self):
+
+        return {
+
+            "id": self.id,
+            "timestamp": self.timestamp.strftime("%Y-%m-%d %H:%M:%S"),
+
+            "source_ip": self.source_ip,
+            "destination_ip": self.destination_ip,
+
+            "protocol": self.protocol,
+
+            "packet_count": self.packet_count,
+            "total_bytes": self.total_bytes,
+
+            "prediction": self.prediction,
+            "confidence": round(self.confidence * 100, 2)
+
+        }

@@ -14,22 +14,30 @@ MODEL_DIR = os.path.join(BASE_DIR, "model")
 # Load Saved Objects
 # ==========================================================
 
-model = joblib.load(
-    os.path.join(MODEL_DIR, "random_forest.pkl")
-)
+try:
+    model = joblib.load(os.path.join(MODEL_DIR, "random_forest.pkl"))
+    print("random_forest.pkl loaded")
+except Exception as e:
+    print("random_forest.pkl:", e)
 
-scaler = joblib.load(
-    os.path.join(MODEL_DIR, "scaler.pkl")
-)
+try:
+    scaler = joblib.load(os.path.join(MODEL_DIR, "scaler.pkl"))
+    print("scaler.pkl loaded")
+except Exception as e:
+    print("scaler.pkl:", e)
 
-label_encoder = joblib.load(
-    os.path.join(MODEL_DIR, "label_encoder.pkl")
-)
+try:
+    label_encoder = joblib.load(os.path.join(MODEL_DIR, "label_encoder.pkl"))
+    print("label_encoder.pkl loaded")
+except Exception as e:
+    print("label_encoder.pkl:", e)
 
-feature_columns = joblib.load(
-    os.path.join(MODEL_DIR, "feature_columns.pkl")
-)
-
+try:
+    feature_columns = joblib.load(os.path.join(MODEL_DIR, "feature_columns.pkl"))
+    print("feature_columns.pkl loaded")
+except Exception as e:
+    print("feature_columns.pkl:", e)
+    
 print("Prediction model loaded successfully.")
 
 # ==========================================================

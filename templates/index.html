@@ -1,17 +1,90 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
 
-    <title>AI Network IDS</title>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AI Network Intrusion Detection System</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
 
 </head>
 
 <body>
 
-<h1>AI Powered Network Intrusion Detection System</h1>
+<div class="container">
 
-<p>Project Successfully Running</p>
+    <h1>
+        AI Powered Network Intrusion Detection System
+    </h1>
+
+    <div class="cards">
+
+        <div class="card">
+
+            <h2>Total Packets</h2>
+
+            <h1 id="totalPackets">0</h1>
+
+        </div>
+
+        <div class="card attack">
+
+            <h2>Attack Packets</h2>
+
+            <h1 id="attackPackets">0</h1>
+
+        </div>
+
+        <div class="card benign">
+
+            <h2>Benign Packets</h2>
+
+            <h1 id="benignPackets">0</h1>
+
+        </div>
+
+    </div>
+
+    <h2>Recent Predictions</h2>
+
+    <table>
+
+        <thead>
+
+            <tr>
+
+                <th>Time</th>
+
+                <th>Source IP</th>
+
+                <th>Destination IP</th>
+
+                <th>Protocol</th>
+
+                <th>Prediction</th>
+
+                <th>Confidence</th>
+
+            </tr>
+
+        </thead>
+
+        <tbody id="predictionTable">
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<script src="{{ url_for('static',
+filename='dashboard.js') }}"></script>
 
 </body>
 

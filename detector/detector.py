@@ -1,52 +1,79 @@
-import os
-import joblib
-import pandas as pd
+from scapy.layers.inet import IP, TCP, UDP
 
-# ==========================================================
-# Paths
-# ==========================================================
+from capture.flow_manager import update_flow
+from features.feature_extractor import extract_flow_features
+from prediction import predict_attack
+from database.crud import save_prediction
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-MODEL_DIR = os.path.join(BASE_DIR, "model")
-
-# ==========================================================
-# Load Model
-# ==========================================================
-
-model = joblib.load(
-    os.path.join(MODEL_DIR, "random_forest.pkl")
-)
-
-print("Random Forest Model Loaded Successfully!")
-
-# ==========================================================
-# Load Training Feature Names
-# ==========================================================
-
-feature_columns = joblib.load(
-    os.path.join(MODEL_DIR, "feature_columns.pkl")
-)
-
-print("Feature Columns Loaded!")
-
-# ==========================================================
-# Predict Function
-# ==========================================================
-
-def predict_attack(flow_features):
+def detect(packet):
     """
-    Predict attack type from extracted flow features.
+    Complete detection pipeline.
     """
 
-    data = {}
+    if IP not in packet:
+        return None
 
-    # Fill all expected columns
-    for column in feature_columns:
-        data[column] = flow_features.get(column, 0)
+    protocol = "OTHER"
+    sport = 0
+    dport = 0
 
-    df = pd.DataFrame([data])
+    if TCP in packet:
+        protocol = "TCP"
+        sport = packet[TCP].sport
+        dport = packet[TCP].dport
 
-    prediction = model.predict(df)[0]
+    elif UDP in packet:
+        protocol = "UDP"
+        sport = packet[UDP].sport
+        dport = packet[UDP].dport
 
-    return prediction
+    # ----------------------------------------
+    # Update Flow
+    # ----------------------------------------
+
+    flow = update_flow(
+        packet[IP].src,
+        packet[IP].dst,
+        sport,
+        dport,
+        protocol,
+        len(packet)
+    )
+
+    # Wait until enough packets exist
+    if flow["packet_count"] < 5:
+        return None
+
+    # ----------------------------------------
+    # Extract Flow Features
+    # ----------------------------------------
+
+    flow_features = extract_flow_features(flow)
+
+    # ----------------------------------------
+    # AI Prediction
+    # ----------------------------------------
+
+    label, confidence = predict_attack(flow_features)
+
+    # ----------------------------------------
+    # Save Prediction
+    # ----------------------------------------
+
+    save_prediction(
+        source_ip=packet[IP].src,
+        destination_ip=packet[IP].dst,
+        protocol=protocol,
+        packet_count=flow["packet_count"],
+        total_bytes=flow["total_bytes"],
+        prediction=label,
+        confidence=confidence
+    )
+
+    return {
+        "label": label,
+        "confidence": confidence,
+        "flow": flow,
+        "features": flow_features
+    }

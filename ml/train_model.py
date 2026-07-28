@@ -87,12 +87,17 @@ print("=" * 60)
 
 X = df.drop(columns=["Label"])
 
+print("Saving feature columns...")
+
 joblib.dump(
     X.columns.tolist(),
     os.path.join(MODEL_DIR, "feature_columns.pkl")
 )
 
 y = df["Label"]
+
+print("Feature columns saved.")
+print("Number of features:", len(X.columns))
 
 print("Feature Matrix Shape :", X.shape)
 print("Label Vector Shape   :", y.shape)
